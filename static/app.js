@@ -1214,7 +1214,6 @@ async function loadMoreArticles() {
 		const unreadOnly = state.hideReadArticles ? '&unread_only=1' : '';
 		url = `/api/articles?${parameter}=${encodeURIComponent(id)}&limit=${ARTICLE_PAGE_SIZE}${cursor}${unreadOnly}`;
 	}
-	const scrollTop = elements.articlePane.scrollTop;
 	try {
 		const data = await fetchJson(url);
 		if (requestID !== state.articleRequest) return false;
@@ -1235,6 +1234,7 @@ async function loadMoreArticles() {
 	} finally {
 		state.articlesLoading = false;
 		if (requestID === state.articleRequest) {
+			const scrollTop = elements.articlePane.scrollTop;
 			renderArticles();
 			elements.articlePane.scrollTop = scrollTop;
 		}
@@ -1983,6 +1983,13 @@ async function showHackerNewsDiscussion(id, signal) {
     try {
         const story = await fetchHackerNewsItem(id, signal);
         if (!story) throw new Error('Hacker News discussion not found');
+        if (signal.aborted) return;
+        if (story.type === 'story') {
+            const headline = story.title || elements.readingPanelTitle.textContent;
+            const link = createArticleLink(headline, story.url);
+            if (link) elements.readingPanelTitle.replaceChildren(link);
+            else elements.readingPanelTitle.textContent = headline;
+        }
         const roots = story.type === 'comment' ? [id] : (story.kids || []);
         const comments = new Map();
         const queued = new Set(roots);
@@ -2020,6 +2027,21 @@ async function showHackerNewsDiscussion(id, signal) {
     }
 }
 
+// Keep the selected headline in place when the split changes line wrapping above it.
+function setReadingPanelOpen(open) {
+    if (open === !elements.readingPanel.hidden) return;
+    const pane = elements.articlePane;
+    const article = pane.querySelector('.article.selected');
+    const paneTop = pane.getBoundingClientRect().top;
+    const offset = article && article.getBoundingClientRect().top - paneTop;
+    elements.readingPanel.hidden = !open;
+    elements.readingWorkspace.classList.toggle('panel-open', open);
+    if (!article || (!open && (offset < 0 || offset >= pane.clientHeight))) return;
+    const headerHeight = article.querySelector('.article-header').offsetHeight;
+    const target = Math.max(10, Math.min(offset, pane.clientHeight - headerHeight));
+    pane.scrollTop += article.getBoundingClientRect().top - paneTop - target;
+}
+
 function openArticleURL(rawURL, title = 'Reading panel', opener = document.activeElement) {
     const url = safeExternalURL(rawURL);
     if (!url) return;
@@ -2045,20 +2067,18 @@ function openArticleURL(rawURL, title = 'Reading panel', opener = document.activ
         elements.readingPanelFrame.title = title;
         elements.readingPanelFrame.src = url;
     }
-    elements.readingPanel.hidden = false;
-    elements.readingWorkspace.classList.add('panel-open');
+    setReadingPanelOpen(true);
     closeMobileMenus();
 }
 
 function closeReadingPanel(restoreFocus = true) {
     if (elements.readingPanel.hidden) return;
-    elements.readingPanel.hidden = true;
+    setReadingPanelOpen(false);
     readingPanelRequest?.abort();
     readingPanelRequest = null;
     elements.readingPanelDiscussion.replaceChildren();
     elements.readingPanelFrame.removeAttribute('src');
     elements.readingPanelExternal.removeAttribute('href');
-    elements.readingWorkspace.classList.remove('panel-open');
     if (restoreFocus) {
         const opener = state.readingPanelOpener;
         (opener?.isConnected ? opener : elements.articlePane).focus({ preventScroll: true });

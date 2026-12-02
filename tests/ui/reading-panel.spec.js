@@ -15,9 +15,14 @@ test('reading panel opens articles and comments, changes layout, and closes', as
   });
   await page.route('**/api/groups', route => route.fulfill({ json: [{ id: 1, name: 'Panel test', feed_count: 1, unread_count: 1 }] }));
   await page.route('**/api/feeds', route => route.fulfill({ json: [{ id: 11, group_id: 1, title: 'Test feed', unread_count: 1 }] }));
+  const earlierArticles = Array.from({ length: 40 }, (_, index) => ({
+    id: index + 2, feed_id: 11, feed_title: 'Test feed', is_read: false,
+    link: `https://panel.example/earlier/${index}`, comments_link: 'https://panel.example/comments',
+    title: `Earlier headline ${index + 1} with enough words to wrap across several lines when the article column narrows`,
+  }));
   await page.route('**/api/articles?**', route => route.fulfill({ json: {
-    articles: [{ id: 1, feed_id: 11, feed_title: 'Test feed', title: 'Panel article', link: 'https://panel.example/article', comments_link: 'https://panel.example/comments', description: '<p>Article summary. <a href="https://panel.example/related">Related link</a> <a href="https://news.ycombinator.com/item?id=100">Hacker News discussion</a></p>', is_read: false }],
-    total: 1, has_more: false,
+    articles: [...earlierArticles, { id: 1, feed_id: 11, feed_title: 'Test feed', title: 'Panel article', link: 'https://panel.example/article', comments_link: 'https://panel.example/comments', description: '<p>Article summary. <a href="https://panel.example/related">Related link</a> <a href="https://news.ycombinator.com/item?id=100">Hacker News discussion</a></p>', is_read: false }],
+    total: earlierArticles.length + 1, has_more: false,
   } }));
   await page.route('**/api/articles/read', route => route.fulfill({ json: { ok: true } }));
   await context.route('https://panel.example/**', route => route.fulfill({
@@ -26,7 +31,7 @@ test('reading panel opens articles and comments, changes layout, and closes', as
     body: '<h1>Embedded page</h1><p>Loaded successfully.</p>',
   }));
   const hnItems = {
-    100: { id: 100, type: 'story', kids: [101, 102] },
+    100: { id: 100, type: 'story', title: 'Original HN headline', url: 'https://panel.example/hn-story', kids: [101, 102] },
     101: { id: 101, type: 'comment', by: 'hn-reader', text: 'A <em>top-level</em> comment <script>window.untrustedRan = true</script>', kids: [103] },
     102: { id: 102, type: 'comment', deleted: true, text: 'Deleted text' },
     103: { id: 103, type: 'comment', by: 'reply-author', text: 'A reply <a href="javascript:alert(1)">Unsafe link</a>' },
@@ -42,12 +47,16 @@ test('reading panel opens articles and comments, changes layout, and closes', as
     await page.getByLabel('Password').fill('admin123');
     await Promise.all([page.waitForURL('/'), page.getByRole('button', { name: setup ? 'Create administrator' : 'Sign in', exact: true }).click()]);
   }
-  const title = page.locator('.article-title').first();
+  const article = page.locator('[data-article-id="1"]');
+  const title = article.locator('.article-title');
   await expect(title).toBeVisible();
+  await article.evaluate(node => node.scrollIntoView({ block: 'start' }));
+  const titleTop = (await title.boundingBox()).y;
   await title.click();
   const panel = page.locator('#reading-panel');
   const frame = page.locator('#reading-panel-frame');
   await expect(panel).toBeVisible();
+  expect(Math.abs((await title.boundingBox()).y - titleTop)).toBeLessThanOrEqual(1);
   await expect(frame).toHaveAttribute('src', 'https://panel.example/article');
   await expect(page.frameLocator('#reading-panel-frame').getByRole('heading')).toHaveText('Embedded page');
   expect(page.context().pages()).toHaveLength(1);
@@ -102,7 +111,7 @@ test('reading panel opens articles and comments, changes layout, and closes', as
   await page.keyboard.press('Escape');
   await expect(panel).toBeHidden();
   // Expand the summary, then exercise its ordinary and comment anchors.
-  await page.locator('.article-meta').first().click();
+  await article.locator('.article-meta').click();
   await page.getByRole('link', { name: 'Comments', exact: true }).click();
   await expect(frame).toHaveAttribute('src', 'https://panel.example/comments');
   await page.getByRole('link', { name: 'Related link' }).click();
@@ -110,6 +119,8 @@ test('reading panel opens articles and comments, changes layout, and closes', as
   await page.getByRole('link', { name: 'Hacker News discussion' }).click();
   const discussion = page.getByRole('region', { name: 'Hacker News discussion' });
   await expect(discussion.getByText('Hacker News · 3 comments')).toBeVisible();
+  const headline = panel.getByRole('link', { name: 'Original HN headline' });
+  await expect(headline).toHaveAttribute('href', 'https://panel.example/hn-story');
   await expect(discussion.locator('.hn-replies')).toContainText('reply-author');
   await expect(discussion.locator('em')).toHaveText('top-level');
   await expect(discussion.getByText('[deleted]', { exact: true })).toBeVisible();

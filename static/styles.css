@@ -789,7 +789,8 @@ body.mobile-nav-open .mobile-menu-backdrop,
 [data-layout="bottom"] .reading-panel { border-left: 0; border-top: 1px solid var(--border); }
 .reading-panel-header { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; padding: 10px 14px; }
 .reading-panel-header strong { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.reading-panel-header a { font-size: .85rem; }
+.reading-panel-header strong a { color: inherit; }
+.reading-panel-header > a { font-size: .85rem; }
 .reading-panel-note { margin: 0; padding: 0 14px 8px; color: var(--muted); font-size: .8rem; }
 .reading-panel iframe { flex: 1; min-height: 0; width: 100%; border: 0; background: white; }
 #app-version { text-align: center; margin-bottom: 0; }
