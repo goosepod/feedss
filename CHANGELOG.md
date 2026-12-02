@@ -6,6 +6,18 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [1.3.1] - 2026-12-02
+
+### Fixed
+
+- Keep the selected headline visible when opening the reading panel in a long feed.
+- Link the Hacker News discussion headline to the original article.
+- Build the Linux container binary for the architecture of each image.
+
+### Changed
+
+- Update Go to 1.27.4, SQLite and the feed parsing libraries, and the container base to Alpine 3.24.4.
+
 ## [1.3.0] - 2026-11-19
 
 ### Added
@@ -233,7 +245,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - Initial self-hosted RSS reader release.
 - Feed groups, unread counts, OPML import and export, display modes, keyboard navigation, automatic refresh, and SQLite storage.
 
-[Unreleased]: https://github.com/goosepod/feedss/compare/v1.3.0...HEAD
+[Unreleased]: https://github.com/goosepod/feedss/compare/v1.3.1...HEAD
+[1.3.1]: https://github.com/goosepod/feedss/compare/v1.3.0...v1.3.1
 [1.3.0]: https://github.com/goosepod/feedss/compare/v1.2.0...v1.3.0
 [1.2.0]: https://github.com/goosepod/feedss/compare/v1.1.8...v1.2.0
 [1.1.8]: https://github.com/goosepod/feedss/compare/v1.1.7...v1.1.8
